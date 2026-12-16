@@ -350,6 +350,10 @@ bool tr_vaapi_supports_hevc(void) {
     static pthread_mutex_t probe_lock = PTHREAD_MUTEX_INITIALIZER;
     static int cached = -1;
 
+    if (getenv("TAILREMOTE_NO_HEVC") != NULL) {
+        return false;
+    }
+
     pthread_mutex_lock(&probe_lock);
     if (cached >= 0) {
         bool res = (cached == 1);
@@ -404,7 +408,8 @@ bool tr_vaapi_probe(bool *has_h264, bool *has_hevc, char *vendor_out, size_t ven
 
         fd = -1;
         dpy = NULL;
-        if (tr_vaapi_open_display(&libs, TR_CODEC_HEVC, 0, &fd, &dpy, &profile, &ep, &rc, &packed)) {
+        if (getenv("TAILREMOTE_NO_HEVC") == NULL &&
+            tr_vaapi_open_display(&libs, TR_CODEC_HEVC, 0, &fd, &dpy, &profile, &ep, &rc, &packed)) {
             hevc = true;
             if (vendor_out && vendor_cap > 0 && !vendor_out[0] && libs.vaQueryVendorString) {
                 const char *v = libs.vaQueryVendorString(dpy);

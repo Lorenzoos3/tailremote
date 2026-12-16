@@ -292,7 +292,7 @@ static void cleanup_idle_virtual_display(tr_host_t *host) {
     }
     if (any_active) {
         host->idle_since_ms = 0;
-    } else if (host->dynamic_headless && host->headless_name[0] != '\0') {
+    } else if (!host->cfg.headless && host->dynamic_headless && host->headless_name[0] != '\0') {
         if (host->vdisp_lease_until_ms > now) {
             host->idle_since_ms = 0;
         } else if (host->idle_since_ms == 0) {

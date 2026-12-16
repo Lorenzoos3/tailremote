@@ -142,6 +142,8 @@ struct tr_capture {
     uint32_t frame_flags;
     bool     frame_done;
     bool     frame_failed;
+
+    struct tr_mutter_capture *mutter;
 };
 
 static inline bool is_headless_display_id(const char *display_id) {

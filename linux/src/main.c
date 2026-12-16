@@ -2,6 +2,7 @@
 #include "tr_encoder.h"
 #include "host/tr_host.h"
 #include "tr_json.h"
+#include "mutter/tr_mutter.h"
 #include "tr_omarchy.h"
 #include "panel/tr_panel.h"
 #include "tr_tailscale.h"
@@ -44,6 +45,25 @@ static bool dir_has_index(const char *dir) {
 }
 
 static void resolve_default_web_dir(char *out, size_t cap) {
+    char exe_path[PATH_MAX];
+    ssize_t exe_len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+    if (exe_len > 0) {
+        exe_path[exe_len] = '\0';
+        char *slash = strrchr(exe_path, '/');
+        if (slash) {
+            *slash = '\0';
+            char rel[PATH_MAX];
+            const char *exe_suffixes[] = { "/web", "/../web", "/../../web", "/../share/tailremote/web" };
+            for (size_t i = 0; i < sizeof(exe_suffixes) / sizeof(exe_suffixes[0]); ++i) {
+                int n = snprintf(rel, sizeof(rel), "%s%s", exe_path, exe_suffixes[i]);
+                if (n > 0 && (size_t)n < sizeof(rel) && dir_has_index(rel)) {
+                    snprintf(out, cap, "%s", rel);
+                    return;
+                }
+            }
+        }
+    }
+
     const char *candidates[] = {
         "web",
         "../web",
@@ -246,11 +266,12 @@ static void print_local_diagnostics(void) {
     const char *desktop = getenv("XDG_CURRENT_DESKTOP");
     const char *wl_dpy = getenv("WAYLAND_DISPLAY");
     const char *hypr_sig = getenv("HYPRLAND_INSTANCE_SIGNATURE");
-    printf("Env:        %s/%s, WAYLAND_DISPLAY=%s, hyprland=%s\n",
+    printf("Env:        %s/%s, WAYLAND_DISPLAY=%s, hyprland=%s, mutter=%s\n",
            (sess_type && sess_type[0]) ? sess_type : "unset",
            (desktop && desktop[0]) ? desktop : "unset",
            (wl_dpy && wl_dpy[0]) ? wl_dpy : "unset",
-           (hypr_sig && hypr_sig[0]) ? "yes" : "no");
+           (hypr_sig && hypr_sig[0]) ? "yes" : "no",
+           tr_mutter_available() ? "yes" : "no");
 
     const char *render_state = "none";
     struct stat st;
@@ -351,6 +372,9 @@ static const char *detect_platform_tag(const tr_jv_t *status_root) {
     }
     if (detect_hyprland()) {
         return "linux/hyprland";
+    }
+    if (tr_mutter_available()) {
+        return "linux/gnome";
     }
     return "linux/wayland";
 }
@@ -685,6 +709,7 @@ static int cmd_panel(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+    tr_mutter_ensure_session_env();
     if (argc < 2) {
         const char *wl = getenv("WAYLAND_DISPLAY");
         if (wl && wl[0] != '\0') {

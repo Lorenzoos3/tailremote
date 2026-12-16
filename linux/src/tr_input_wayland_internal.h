@@ -83,6 +83,7 @@ struct tr_input {
     uint64_t pressed_keys[4];   /* bitset for Linux evdev keycodes 0..255 */
     uint32_t mods_depressed;
     uint32_t mods_locked;
+    bool use_mutter;
 };
 
 uint32_t tr_input_now_ms(void);

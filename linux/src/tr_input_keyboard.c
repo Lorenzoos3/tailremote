@@ -1,5 +1,6 @@
 #include "tr_input_keymap.h"
 #include "tr_input_wayland_internal.h"
+#include "mutter/tr_mutter.h"
 
 bool tr_input_key_bitset_get(const uint64_t bits[4], uint32_t keycode) {
     if (keycode >= 256) {
@@ -218,6 +219,14 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
     }
 
     pthread_mutex_lock(&in->lock);
+    if (in->use_mutter) {
+        tr_input_key_bitset_set(in->pressed_keys, keycode, down);
+        char disp[64];
+        snprintf(disp, sizeof(disp), "%s", in->target_output_name);
+        pthread_mutex_unlock(&in->lock);
+        tr_mutter_input_key(disp, keycode, down);
+        return;
+    }
     if (in->vkbd && in->display) {
         const uint32_t ts = tr_input_now_ms();
         tr_input_key_bitset_set(in->pressed_keys, keycode, down);

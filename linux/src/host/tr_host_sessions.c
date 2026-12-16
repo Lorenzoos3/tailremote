@@ -403,7 +403,9 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
         }
         pthread_mutex_lock(&host->mu);
         snprintf(host->headless_name, sizeof(host->headless_name), "%s", out_name);
-        host->dynamic_headless = true;
+        if (!host->cfg.headless) {
+            host->dynamic_headless = true;
+        }
         host->vdisp_lease_until_ms = tr_host_now_ms() + TR_VDISP_CREATE_LEASE_MS;
         for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
             tr_session_t *s = host->sessions[i];
@@ -486,7 +488,9 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
             }
             pthread_mutex_lock(&host->mu);
             snprintf(host->headless_name, sizeof(host->headless_name), "%s", out_name);
-            host->dynamic_headless = true;
+            if (!host->cfg.headless) {
+                host->dynamic_headless = true;
+            }
             host->vdisp_lease_until_ms = tr_host_now_ms() + TR_VDISP_CREATE_LEASE_MS;
             for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
                 tr_session_t *s = host->sessions[i];

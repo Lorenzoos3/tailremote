@@ -1,4 +1,5 @@
 #include "tr_input_wayland_internal.h"
+#include "mutter/tr_mutter.h"
 /* Linux evdev mouse button codes (<linux/input-event-codes.h>) */
 enum {
     TR_BTN_LEFT   = 0x110,
@@ -298,6 +299,11 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
         return NULL;
     }
 
+    if (tr_mutter_available()) {
+        in->use_mutter = true;
+        return in;
+    }
+
     in->display = wl_display_connect(NULL);
     if (!in->display) {
         pthread_mutex_destroy(&in->lock);
@@ -440,6 +446,13 @@ void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
     const uint32_t y = (uint32_t)(norm_y * 65535.0 + 0.5);
 
     pthread_mutex_lock(&in->lock);
+    if (in->use_mutter) {
+        char disp[64];
+        snprintf(disp, sizeof(disp), "%s", in->target_output_name);
+        pthread_mutex_unlock(&in->lock);
+        tr_mutter_input_mouse_move(disp, norm_x, norm_y);
+        return;
+    }
     sync_wayland_events_locked(in, false);
     if (in->vptr && in->display) {
         zwlr_virtual_pointer_v1_motion_absolute(in->vptr, tr_input_now_ms(), x, y, 65535u, 65535u);
@@ -460,6 +473,16 @@ void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
     }
 
     pthread_mutex_lock(&in->lock);
+    if (in->use_mutter) {
+        const uint32_t bit = 1u << button_index;
+        if (down) in->held_buttons |= bit;
+        else in->held_buttons &= ~bit;
+        char disp[64];
+        snprintf(disp, sizeof(disp), "%s", in->target_output_name);
+        pthread_mutex_unlock(&in->lock);
+        tr_mutter_input_mouse_button(disp, code, down);
+        return;
+    }
     sync_wayland_events_locked(in, false);
     if (in->vptr && in->display) {
         const uint32_t bit = 1u << button_index;
@@ -496,6 +519,13 @@ void tr_input_mouse_wheel(tr_input_t *in, double dx, double dy) {
     if (dy >  10000.0) dy =  10000.0;
 
     pthread_mutex_lock(&in->lock);
+    if (in->use_mutter) {
+        char disp[64];
+        snprintf(disp, sizeof(disp), "%s", in->target_output_name);
+        pthread_mutex_unlock(&in->lock);
+        tr_mutter_input_mouse_wheel(disp, dx, dy);
+        return;
+    }
     sync_wayland_events_locked(in, false);
     if (in->vptr && in->display) {
         const uint32_t ts = tr_input_now_ms();
@@ -522,6 +552,29 @@ void tr_input_release_all(tr_input_t *in) {
     }
 
     pthread_mutex_lock(&in->lock);
+    if (in->use_mutter) {
+        char disp[64];
+        snprintf(disp, sizeof(disp), "%s", in->target_output_name);
+        uint32_t btns = in->held_buttons;
+        in->held_buttons = 0;
+        uint64_t keys[4];
+        memcpy(keys, in->pressed_keys, sizeof(keys));
+        memset(in->pressed_keys, 0, sizeof(in->pressed_keys));
+        pthread_mutex_unlock(&in->lock);
+
+        for (uint32_t idx = 0; idx <= 4u; ++idx) {
+            if (btns & (1u << idx)) {
+                uint32_t code = dom_button_to_evdev(idx);
+                if (code != 0) tr_mutter_input_mouse_button(disp, code, false);
+            }
+        }
+        for (uint32_t keycode = 0; keycode < 256u; ++keycode) {
+            if (tr_input_key_bitset_get(keys, keycode)) {
+                tr_mutter_input_key(disp, keycode, false);
+            }
+        }
+        return;
+    }
     if (in->display) {
         const uint32_t ts = tr_input_now_ms();
         bool need_flush = false;
