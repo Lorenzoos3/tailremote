@@ -299,6 +299,16 @@ void *tr_vaapi_create(const tr_encoder_cfg_t *cfg, tr_packet_cb on_pkt, void *us
         return NULL;
     }
 
+    enc->hevc_ctu_log2_diff = 3U; /* 64x64 CTU default */
+    if (enc->codec == TR_CODEC_HEVC && enc->va_entrypoint == VAEntrypointEncSlice &&
+        enc->libs.vaQueryVendorString) {
+        const char *vendor = enc->libs.vaQueryVendorString(enc->dpy);
+        if (vendor && (strstr(vendor, "Intel") != NULL || strstr(vendor, "iHD") != NULL)) {
+            /* Intel Gen9 (Skylake/Kaby Lake) VME HEVC EncSlice only supports 32x32 LCU */
+            enc->hevc_ctu_log2_diff = 2U;
+        }
+    }
+
     uint32_t max_pic_w = 0;
     uint32_t max_pic_h = 0;
     VAConfigAttrib dim_attribs[2];

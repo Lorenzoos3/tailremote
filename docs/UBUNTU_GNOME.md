@@ -9,7 +9,7 @@ This fork extends the Linux host (`linux/`) to run natively on **Ubuntu / Debian
   - Mouse, scroll, and keyboard injection via `org.gnome.Mutter.RemoteDesktop.Session` (`NotifyPointerMotionAbsolute`, `NotifyPointerButton`, `NotifyPointerAxis`, `NotifyKeyboardKeycode`).
   - Automatic discovery of `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`, and `WAYLAND_DISPLAY` when launched from SSH or a systemd user unit.
 - **Headless persistence fix** (`linux/src/host/tr_host.c`, `tr_host_sessions.c`): prevents the idle virtual display reaper from removing a `--headless` virtual display after a viewer resizes it.
-- **VA-API HEVC opt-out** (`linux/src/encoder/tr_vaapi_device.c`): honors `TAILREMOTE_NO_HEVC=1` for older Intel Gen9 GPUs (e.g., Kaby Lake HD 630) where `iHD` HEVC fails with `vaEndPicture` error `24` while H.264 + VA-VPP works cleanly.
+- **Intel Gen9 VA-API HEVC fix** (`linux/src/encoder/tr_encoder_vaapi.c`, `tr_vaapi_buffers.c`, `tr_vaapi_bitstream.c`): automatically uses 32×32 CTUs (`log2_diff_max_min_luma_coding_block_size = 2`) for Intel `VAEntrypointEncSlice` (Skylake/Kaby Lake Gen9) so hardware H.265 works cleanly alongside H.264 + VA-VPP DMA-BUF (optional `TAILREMOTE_NO_HEVC=1` opt-out remains available).
 
 ## Build on Ubuntu (24.04 / 26.04)
 
@@ -44,7 +44,7 @@ sudo ufw allow in on tailscale0
 
 > **Headless Ubuntu note:** If `gnome-shell` is logged in on `tty2` (e.g. via GDM autologin) while the seat is sitting on `tty1` (`gdm-greeter`), Mutter pauses frame rendering until the graphical VT is active (`sudo loginctl activate <session-id>` or `sudo chvt 2`).
 
-> **Intel Gen9 (Kaby Lake) note:** Export `TAILREMOTE_NO_HEVC=1` to force hardware VA-API H.264 + DMA-BUF.
+> **Intel Gen9 (Kaby Lake) note:** Hardware H.265 (HEVC) + DMA-BUF VA-VPP works out of the box with `intel-media-va-driver-non-free` (using 32×32 CTUs); set `TAILREMOTE_NO_HEVC=1` only if you want to force H.264.
 
 ## License
 Licensed under **AGPL-3.0**, matching upstream `LewisOrton/tailremote`.

@@ -5,7 +5,7 @@
 
 #include <pthread.h>
 
-#define TR_VAAPI_DMABUF_CACHE_SIZE 4
+#define TR_VAAPI_DMABUF_CACHE_SIZE 8
 
 typedef struct {
     int         fd;
@@ -106,6 +106,7 @@ typedef struct tr_vaapi_ctx {
     bool         bitrate_dirty;
     uint8_t      h264_profile_idc;
     uint8_t      level_idc;
+    uint8_t      hevc_ctu_log2_diff; /* 2 = 32x32 CTU (Intel Gen9), 3 = 64x64 CTU */
     char         backend_tag[24];
 
     uint32_t     frame_num;
@@ -147,6 +148,6 @@ size_t tr_vaapi_pack_h264_slice_hdr(const tr_vaapi_ctx_t *enc, bool is_idr,
                                     uint8_t *out, size_t out_cap, uint32_t *out_bits);
 size_t tr_vaapi_pack_hevc_vps(const tr_vaapi_ctx_t *enc, uint8_t *out, size_t out_cap);
 size_t tr_vaapi_pack_hevc_sps(const tr_vaapi_ctx_t *enc, uint8_t *out, size_t out_cap);
-size_t tr_vaapi_pack_hevc_pps(uint8_t *out, size_t out_cap);
+size_t tr_vaapi_pack_hevc_pps(const tr_vaapi_ctx_t *enc, uint8_t *out, size_t out_cap);
 size_t tr_vaapi_pack_hevc_slice_hdr(const tr_vaapi_ctx_t *enc, bool is_idr,
                                     uint8_t *out, size_t out_cap, uint32_t *out_bits);

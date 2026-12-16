@@ -285,8 +285,9 @@ int tr_vaapi_build_hevc_buffers(tr_vaapi_ctx_t *enc, bool is_idr,
         seq.seq_fields.bits.chroma_format_idc = 1;
         seq.seq_fields.bits.low_delay_seq     = 1;
 
+        const uint8_t ctu_diff = enc->hevc_ctu_log2_diff ? enc->hevc_ctu_log2_diff : 3U;
         seq.log2_min_luma_coding_block_size_minus3   = 0; /* 8x8 min CB */
-        seq.log2_diff_max_min_luma_coding_block_size = 3; /* 64x64 CTU */
+        seq.log2_diff_max_min_luma_coding_block_size = ctu_diff;
         seq.log2_min_transform_block_size_minus2     = 0; /* 4x4 min TB */
         seq.log2_diff_max_min_transform_block_size   = 3; /* 32x32 max TB */
         seq.max_transform_hierarchy_depth_inter      = 2;
@@ -327,10 +328,11 @@ int tr_vaapi_build_hevc_buffers(tr_vaapi_ctx_t *enc, bool is_idr,
         pic.reference_frames[0].flags         = VA_PICTURE_HEVC_RPS_ST_CURR_BEFORE;
     }
 
+    const uint8_t ctu_diff = enc->hevc_ctu_log2_diff ? enc->hevc_ctu_log2_diff : 3U;
     pic.coded_buf                              = enc->coded_buf;
     pic.collocated_ref_pic_index               = 0xFF;
     pic.pic_init_qp                            = 26;
-    pic.diff_cu_qp_delta_depth                 = 3;
+    pic.diff_cu_qp_delta_depth                 = ctu_diff;
     pic.num_ref_idx_l0_default_active_minus1   = 0;
     pic.num_ref_idx_l1_default_active_minus1   = 0;
     pic.slice_pic_parameter_set_id             = 0;
@@ -362,7 +364,7 @@ int tr_vaapi_build_hevc_buffers(tr_vaapi_ctx_t *enc, bool is_idr,
         }
         if (enc->packed_hdr_caps & VA_ENC_PACKED_HEADER_PICTURE) {
             uint8_t pps_nal[128];
-            size_t pps_len = tr_vaapi_pack_hevc_pps(pps_nal, sizeof(pps_nal));
+            size_t pps_len = tr_vaapi_pack_hevc_pps(enc, pps_nal, sizeof(pps_nal));
             if (add_packed_header(enc, VAEncPackedHeaderPicture,
                                   pps_nal, pps_len, bufs, nbufs, max_bufs) != 0) {
                 return -1;
@@ -370,13 +372,14 @@ int tr_vaapi_build_hevc_buffers(tr_vaapi_ctx_t *enc, bool is_idr,
         }
     }
 
-    /* Single slice covering entire frame (64x64 CTUs) */
+    /* Single slice covering entire frame */
+    const uint32_t ctu_size = 1U << (3U + ctu_diff);
     const bool use_gpb = (enc->va_entrypoint == VAEntrypointEncSliceLP);
     VAEncSliceParameterBufferHEVC slice;
     memset(&slice, 0, sizeof(slice));
     slice.slice_segment_address      = 0;
-    slice.num_ctu_in_slice           = ((enc->aligned_w + 63U) / 64U) *
-                                       ((enc->aligned_h + 63U) / 64U);
+    slice.num_ctu_in_slice           = ((enc->aligned_w + ctu_size - 1U) / ctu_size) *
+                                       ((enc->aligned_h + ctu_size - 1U) / ctu_size);
     slice.slice_type                 = is_idr ? 2U : (use_gpb ? 0U : 1U);
     slice.slice_pic_parameter_set_id = 0;
     slice.max_num_merge_cand         = 5;
